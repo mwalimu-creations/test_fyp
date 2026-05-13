@@ -1,20 +1,26 @@
-from core.types import ViolationEvent
+from uuid import uuid4
+from ai_module.core.types import ViolationEvent
+
 
 class ResponseAggregator:
-    def build_response(self, events: list[ViolationEvent]) -> dict:
+    def build_response(self, frame_id: str,  events: list[ViolationEvent]) -> dict:
         return {
-            'anomaly_detected' : len(events) > 0,
-            'violations' : [
+            'frame_id': frame_id,
+            'detections': [
                 {
-                    'camera_id' : e.camera_id,
-                    'frame_id' : e.frame_id,
-                    'timestamp' : e.timestamp,
-                    'track_id' : e.track_id,
-                    'type' : e.type,
-                    'confidence' : e.confidence,
-                    'bbox' : e.bbox,
-                    'evidence' : e.evidence,
+                    'detection_id': str(uuid4()),
+                    'violation_type': self._normalize_violation_type(e.violation_type),
+                    'confidence': round(float(e.confidence), 4)
                 }
                 for e in events
             ]
         }
+    
+    def _normalize_violation_type(self, violation_type: str) -> str:
+        mapping = {
+            'no_helmet': 'NO_HELMET',
+            'wrong_lane': 'WRONG_LANE',
+            'illegal_uturn': 'ILLEGAL_UTURN',
+        }
+
+        return mapping.get(violation_type, violation_type.upper())

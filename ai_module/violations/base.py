@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from core.types import TrackData, ViolationEvent, FramePacket
+from ai_module.core.types import TrackData, ViolationEvent, FramePacket
 
 class BaseViolationDetector(ABC):
     @abstractmethod

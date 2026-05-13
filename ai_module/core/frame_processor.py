@@ -1,19 +1,34 @@
 import queue
-from core.types import FramePacket, ViolationEvent
-from core.tracker import ByteTracker
-from core.track_store import TrackStore
-from violations.helmet import HelmetViolationDetector
-from violations.wrong_lane import WrongLaneDetector
-from violations.uturn import UTurnDetector
-from api.response_aggregator import ResponseAggregator
+from ai_module.api.schemas import FrameResponse
+from ai_module.core.types import FramePacket, ViolationEvent
+from ai_module.core.tracker import ByteTracker
+from ai_module.core.track_store import TrackStore
+from ai_module.violations.helmet import HelmetViolationDetector
+from ai_module.violations.wrong_lane import WrongLaneDetector
+from ai_module.violations.uturn import UTurnDetector
+from ai_module.api.response_aggregator import ResponseAggregator
+
 
 class FrameProcessor:
     def __init__(self, config):
         self.config = config
 
-        self.tracker = ByteTracker(
-            model_path=config.model_path,
-            confidence_threshold=config.confidence_threshold
+        self.vehicle_tracker = ByteTracker(
+            model_path=config.vehicle_model_path,
+            confidence_threshold=config.vehicle_confidence_threshold,
+            source="vehicle",
+            allowed_classes={"car", "bus", "truck"}
+        )
+
+        self.rider_tracker = ByteTracker(
+            model_path=config.rider_model_path,
+            confidence_threshold=config.rider_confidence_threshold,
+            source="rider",
+            allowed_classes={
+                "motorcycle_with_rider",
+                "helmet",
+                "no_helmet"
+            }
         )
 
         self.store = TrackStore(
@@ -39,23 +54,24 @@ class FrameProcessor:
         self.aggregator = ResponseAggregator()
         self.frame_queue: queue.Queue[FramePacket] = queue.Queue(maxsize=64)
 
-        def push_frames(self, packets: list[FramePacket]) -> None:
+    def push_frames(self, packets: list[FramePacket]) -> None:
             for packet in packets:
                 if self.frame_queue.full():
                     self.frame_queue.get_nowait()
-                
+
                 self.frame_queue.put_nowait(packet)
 
-        def pull_frame(self) -> FramePacket | None:
+    def pull_frame(self) -> FramePacket | None:
             try:
                 return self.frame_queue.get(timeout=1.0)
             except queue.Empty:
                 return None
-            
-        def process_packet(self, packet: FramePacket) -> dict:
-            tracked_objects = self.tracker.track(packet.frame)
-            active_tracks = self.store.update(tracked_objects)
 
+    def process_packet(self, packet: FramePacket) -> FrameResponse:
+            vehicle_objects = self.vehicle_tracker.track(packet.frame)
+            rider_objects = self.rider_tracker.track(packet.frame)
+            tracked_objects = vehicle_objects + rider_objects
+            active_tracks = self.store.update(tracked_objects)
             events: list[ViolationEvent] = []
 
             for track in active_tracks:
@@ -64,7 +80,8 @@ class FrameProcessor:
 
                     if event:
                         events.append(event)
-                    
-            return self.aggregator.build_response(events)           
-            
-        
+
+            return self.aggregator.build_response(
+                frame_id=packet.frame_id,
+                events=events
+            )

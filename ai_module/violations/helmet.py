@@ -1,6 +1,6 @@
-from violations.base import BaseViolationDetector
-from core.types import FramePacket, TrackData, ViolationEvent
-from utils.geometry import bbox_center, point_inside_bbox, top_region
+from ai_module.violations.base import BaseViolationDetector
+from ai_module.core.types import FramePacket, TrackData, ViolationEvent
+from ai_module.utils.geometry import bbox_center, point_inside_bbox, top_region
 
 
 class HelmetViolationDetector(BaseViolationDetector):
@@ -56,5 +56,7 @@ class HelmetViolationDetector(BaseViolationDetector):
                     'confirmed_frames': state['count']
                 }
             )
+        if state['count'] == 0:
+            state['reported'] = False
         
         return None

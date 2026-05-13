@@ -1,17 +1,17 @@
-from pydantic import BaseModel
-from typing import Any
+from pydantic import BaseModel, Field
 
-class ViolationOut(BaseModel):
-    camera_id: str
+
+class FrameRequest(BaseModel):
     frame_id: str
-    timestamp: str
-    track_id: int
-    type: str
+    image: str = Field(..., description='Base64-encoded JPEG image')
+
+
+class DetectionOut(BaseModel):
+    detection_id: str
+    violation_type: str
     confidence: float
-    bbox: list[int]
-    evidence: dict[str, Any]
 
 
-class AnomalyResponse(BaseModel):
-    anomaly_detected: bool
-    violations: list[ViolationOut]
+class FrameResponse(BaseModel):
+    frame_id: str
+    detections: list[DetectionOut]

@@ -1,2 +1,10 @@
 datasets/
 .venv/
+videos/
+n_run_*/
+__pycache__/
+models/
+config/
+.vscode/
+*.pt
+
